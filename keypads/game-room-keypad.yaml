@@ -1,0 +1,303 @@
+# Board: Adafruit QT Py ESP32-S3 (4M Flash 2M PSRAM)
+# Definition: definitions/boards/adafruit_qtpy_esp32s3_n4r2/manifest.yaml
+
+external_components:
+  - source: github://calebns/esphome_custom_components
+
+esp32:
+  variant: esp32s3
+esphome:
+  name: game-room-keypad
+  friendly_name: Game Room Keypad
+  on_boot:
+    priority: -100
+    then:
+      - binary_sensor.template.publish:
+          id: ha_service_mode
+          state: false
+
+ota:
+  - platform: esphome
+    encryption:
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  ap:
+    ssid: Keypad Fallback Hotspot
+  power_save_mode: high
+  fast_connect: true
+  reboot_timeout: 15min
+
+captive_portal:
+    id: fallback_portal
+
+api:
+  encryption:
+    key: s+XnW80D51/FCB/T7uwkCtwhAz1LOAiyz1mRy1htX6Q=
+  on_client_connected:
+    - lambda: |-
+        id(ha_service_mode).publish_state(id(service_mode));
+  actions:
+    - action: set_display_text
+      variables:
+        new_text: string
+      then:
+        - lambda: |-
+            id(active_text) = new_text;
+            id(oled_display).update();
+    - action: set_display_text_2
+      variables:
+        new_text: string
+      then:
+        - lambda: |-
+            id(active_text_2) = new_text;
+            id(oled_display).update();
+  batch_delay: 0ms
+
+logger:
+  baud_rate: 11520
+  initial_level: ERROR
+
+i2c:
+  sda: GPIO41
+  scl: GPIO40
+
+globals:
+  - id: active_text
+    type: std::string
+    initial_value: '"--"'
+  - id: active_text_2
+    type: std::string
+    initial_value: '"--"'
+  - id: service_mode
+    type: bool
+    initial_value: 'false'
+
+script:
+  - id: inactivity_timer
+    mode: restart  # Restarting the script resets the delay timer on new activity
+    then:
+      - delay: 60s
+      - lambda: |-
+          id(oled_display).turn_off();
+
+font:
+  - file: "gfonts://Nunito"
+    id: font_large
+    size: 14
+  - file: "gfonts://Nunito"
+    id: font_sub
+    size: 10
+
+sensor:
+  - platform: rotary_encoder
+    id: rotary_knob
+    pin_a:
+      number: GPIO6
+      mode:
+        input: true
+        pulldown: true
+    pin_b:
+      number: GPIO5
+      mode:
+        input: true
+        pulldown: true
+    resolution: 1
+    on_clockwise:
+      - lambda: |-
+          id(oled_display).turn_on();
+      - script.execute: inactivity_timer
+      - binary_sensor.template.publish:
+          id: rotary_encoder_cw
+          state: ON
+      - delay: 100ms
+      - binary_sensor.template.publish:
+          id: rotary_encoder_cw
+          state: OFF
+    on_anticlockwise:
+      - lambda: |-
+          id(oled_display).turn_on();
+      - script.execute: inactivity_timer
+      - binary_sensor.template.publish:
+          id: rotary_encoder_ccw
+          state: ON
+      - delay: 100ms
+      - binary_sensor.template.publish:
+          id: rotary_encoder_ccw
+          state: OFF
+    
+binary_sensor:
+  - platform: template
+    name: "Service Mode"
+    id: ha_service_mode
+
+  - platform: status
+    id: ha_connection_status
+    
+  - platform: gpio
+    name: "Encoder Press"
+    pin:
+      number: GPIO16
+      inverted: true
+      mode:
+        input: true
+        pullup: true
+    on_press:
+      then:
+        - lambda: |-
+            id(oled_display).turn_on();
+        - script.execute: inactivity_timer
+  - platform: template
+    name: "Encoder Clockwise"
+    id: rotary_encoder_cw
+    filters:
+      - lambda: |-
+          static uint32_t last_update = 0;
+          static bool has_updated = false;
+          static bool last_state = false;
+          const uint32_t min_interval_ms = 200;
+
+          const uint32_t now = millis();
+          bool allow;
+
+          if (!has_updated) {
+            allow = true;                                  // first value after boot
+          } else if (!x) {
+            allow = last_state;                            // off passes only if last allowed was on
+          } else {
+            allow = (now - last_update) >= min_interval_ms; // on passes only after the interval
+          }
+
+          if (!allow) {
+            return {};
+          }
+
+          last_update = now;
+          last_state = x;
+          has_updated = true;
+          return x;
+  - platform: template
+    name: "Encoder Counter Clockwise"
+    id: rotary_encoder_ccw
+    filters:
+      - lambda: |-
+          static uint32_t last_update = 0;
+          static bool has_updated = false;
+          static bool last_state = false;
+          const uint32_t min_interval_ms = 200;
+
+          const uint32_t now = millis();
+          bool allow;
+
+          if (!has_updated) {
+            allow = true;                                  // first value after boot
+          } else if (!x) {
+            allow = last_state;                            // off passes only if last allowed was on
+          } else {
+            allow = (now - last_update) >= min_interval_ms; // on passes only after the interval
+          }
+
+          if (!allow) {
+            return {};
+          }
+
+          last_update = now;
+          last_state = x;
+          has_updated = true;
+          return x;
+  - platform: gpio
+    name: "Key 1"
+    pin:
+      number: GPIO18
+      inverted: true
+      mode:
+        input: true
+        pullup: true
+    on_press:
+      then:
+        - lambda: |-
+            id(oled_display).turn_on();
+        - script.execute: inactivity_timer
+  - platform: gpio
+    name: "Key 2"
+    pin:
+      number: GPIO17
+      inverted: true
+      mode:
+        input: true
+        pullup: true
+    on_press:
+      then:
+        - lambda: |-
+            id(oled_display).turn_on();
+        - script.execute: inactivity_timer
+  - platform: gpio
+    name: "Key 3"
+    pin:
+      number: GPIO9
+      inverted: true
+      mode:
+        input: true
+        pullup: true
+    on_press:
+      then:
+        - lambda: |-
+            id(oled_display).turn_on();
+        - script.execute: inactivity_timer
+  - platform: gpio
+    name: "Key 4"
+    pin:
+      number: GPIO8
+      inverted: true
+      mode:
+        input: true
+        pullup: true
+    on_press:
+      then:
+        - lambda: |-
+            id(oled_display).turn_on();
+        - script.execute: inactivity_timer
+  - platform: gpio
+    name: "Key 5"
+    pin:
+      number: GPIO7
+      inverted: true
+      mode:
+        input: true
+        pullup: true
+    on_press:
+      then:
+        - lambda: |-
+            id(oled_display).turn_on();
+        - script.execute: inactivity_timer
+display:
+  - platform: ssd1306_i2c
+    id: oled_display
+    model: SSD1306_128X32
+    address: 0x3c
+    rotation: 180
+    lambda: |-
+      if (id(service_mode)) {
+        it.print(0, 0, id(font_sub), "DISPLAY");
+      } else {
+        it.print(0, 0, id(font_sub), id(active_text).c_str());
+      }
+      
+      if (id(ha_connection_status).state) {
+        it.print(84, 0, id(font_sub), "HA: OK");
+      } else {
+        it.print(84, 0, id(font_sub), "HA: --");
+      }
+
+      if (id(service_mode)) {
+        it.print(0, 19, id(font_sub), "DISPLAY 2");
+      } else {
+        it.print(0, 19, id(font_sub), id(active_text_2).c_str());
+      }
+      
+      if (wifi::global_wifi_component->is_connected()) {
+        it.print(75, 19, id(font_sub), "Wi-Fi: OK");
+      } else {
+        it.print(75, 19, id(font_sub), "Wi-Fi: --");
+      }
