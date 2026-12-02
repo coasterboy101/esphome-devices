@@ -42,16 +42,11 @@ api:
     - action: set_display_text
       variables:
         new_text: string
+        new_text_2: string
       then:
         - lambda: |-
             id(active_text) = new_text;
-            id(oled_display).update();
-    - action: set_display_text_2
-      variables:
-        new_text: string
-      then:
-        - lambda: |-
-            id(active_text_2) = new_text;
+            id(active_text_2) = new_text_2;
             id(oled_display).update();
   batch_delay: 0ms
 
