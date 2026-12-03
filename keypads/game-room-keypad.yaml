@@ -83,7 +83,7 @@ font:
     size: 14
   - file: "gfonts://Nunito"
     id: font_sub
-    size: 10
+    size: 12
 
 sensor:
   - platform: rotary_encoder
@@ -280,9 +280,9 @@ display:
       }
       
       if (id(ha_connection_status).state) {
-        it.print(84, 0, id(font_sub), "HA: OK");
+        it.print(88, 0, id(font_sub), "HA: OK");
       } else {
-        it.print(84, 0, id(font_sub), "HA: --");
+        it.print(88, 0, id(font_sub), "HA: --");
       }
 
       if (id(service_mode)) {
